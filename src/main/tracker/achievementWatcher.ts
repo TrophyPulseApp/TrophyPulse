@@ -16,9 +16,8 @@ import {
 } from '../database/achievementsRepo'
 import { detectRunningSteamAppId } from './activeGame'
 import { notificationQueue } from './notificationQueue'
-import { getSetting } from '../database/settingsRepo'
-import { sendDiscordTrophyNotification, shouldSendTier } from '../discord/discordWebhook'
-import type { TrophyTier, TrophyNotificationPayload } from '../../shared/ipc'
+import { sendUnlockedAchievementToBot } from '../discord/botClient'
+import type { TrophyNotificationPayload } from '../../shared/ipc'
 
 interface TrackedGameContext {
   appId: number
@@ -27,6 +26,17 @@ interface TrackedGameContext {
   rarities: Map<string, number>
   knownUnlocked: Set<string>
   platinumNotified: boolean
+}
+
+function countUnlockedInSchema(
+  schema: Map<string, AchievementSchemaItem>,
+  unlocked: Set<string>
+): number {
+  let count = 0
+  for (const key of schema.keys()) {
+    if (unlocked.has(key)) count++
+  }
+  return count
 }
 
 export class AchievementWatcher {
@@ -84,21 +94,6 @@ export class AchievementWatcher {
     this.activeContext = null
   }
 
-  private dispatchDiscordIfEnabled(payload: TrophyNotificationPayload): void {
-    const discordEnabled = getSetting('discord_webhook_enabled') === '1'
-    const discordUrl = getSetting('discord_webhook_url') ?? ''
-    const discordMinTier = (getSetting('discord_min_tier') ?? 'bronze') as TrophyTier
-    const discordNotifyPlatinum = getSetting('discord_notify_platinum') !== '0'
-
-    if (
-      discordEnabled &&
-      discordUrl &&
-      shouldSendTier(payload.tier, discordMinTier, discordNotifyPlatinum)
-    ) {
-      void sendDiscordTrophyNotification(discordUrl, payload)
-    }
-  }
-
   private async syncActiveGame(): Promise<void> {
     if (!this.steamPath || !this.steamId3) return
 
@@ -150,17 +145,19 @@ export class AchievementWatcher {
       knownKeys.add(id.replace(`${runningAppId}:`, ''))
     }
 
+    const initialSchemaUnlocked = countUnlockedInSchema(schemaMap, knownKeys)
+
     this.activeContext = {
       appId: runningAppId,
       gameName,
       schema: schemaMap,
       rarities,
       knownUnlocked: knownKeys,
-      platinumNotified: schemaMap.size > 0 && knownKeys.size >= schemaMap.size
+      platinumNotified: schemaMap.size > 0 && initialSchemaUnlocked >= schemaMap.size
     }
 
     console.log(
-      `[AchievementWatcher] Monitorando ${this.activeContext.gameName} (${runningAppId}) — ${knownKeys.size}/${schemaMap.size} conquistas já registradas.`
+      `[AchievementWatcher] Monitorando ${this.activeContext.gameName} (${runningAppId}) — ${initialSchemaUnlocked}/${schemaMap.size} conquistas já registradas.`
     )
   }
 
@@ -203,15 +200,25 @@ export class AchievementWatcher {
         durationMs: 4500
       }
 
+      void sendUnlockedAchievementToBot({
+        appId: payload.appId,
+        apiName: meta.apiName ?? achievementId,
+        gameName: payload.gameName,
+        title: payload.title,
+        description: payload.description,
+        tier: payload.tier,
+        rarity: payload.rarity,
+        iconUrl: payload.iconUrl
+      })
       notificationQueue.enqueue(payload)
-      this.dispatchDiscordIfEnabled(payload)
     }
 
-    // Verifica Platina (100% das conquistas do jogo)
+    // Dispara Platina apenas uma vez, quando 100% das conquistas do schema forem desbloqueadas
     if (
       !this.activeContext.platinumNotified &&
       this.activeContext.schema.size > 0 &&
-      this.activeContext.knownUnlocked.size >= this.activeContext.schema.size
+      countUnlockedInSchema(this.activeContext.schema, this.activeContext.knownUnlocked) >=
+        this.activeContext.schema.size
     ) {
       this.activeContext.platinumNotified = true
 
@@ -225,8 +232,15 @@ export class AchievementWatcher {
         durationMs: 6500
       }
 
+      void sendUnlockedAchievementToBot({
+        appId: platinumPayload.appId,
+        apiName: `${this.activeContext.appId}_PLATINUM`,
+        gameName: platinumPayload.gameName,
+        title: platinumPayload.title,
+        description: platinumPayload.description,
+        tier: platinumPayload.tier
+      })
       notificationQueue.enqueue(platinumPayload)
-      this.dispatchDiscordIfEnabled(platinumPayload)
     }
   }
 }

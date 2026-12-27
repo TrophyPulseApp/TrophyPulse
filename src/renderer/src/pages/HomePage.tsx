@@ -172,12 +172,20 @@ export function HomePage(): React.JSX.Element {
   }, [loadData])
 
   useEffect(() => {
-    handleScanSteam()
+    // Executa fora do ciclo síncrono de redenrização, evitando erro ESlint
+    const initialScan = setTimeout(() => {
+      handleScanSteam()
+    }, 0)
+
     const timer = setInterval(async () => {
       const runningId = await window.trophypulse.getActiveAppId()
       setActiveAppId(runningId)
     }, 5000)
-    return () => clearInterval(timer)
+
+    return () => {
+      clearTimeout(initialScan)
+      clearInterval(timer)
+    }
   }, [handleScanSteam])
 
   const handleTriggerTest = (tier: TrophyTier): void => {
@@ -225,8 +233,7 @@ export function HomePage(): React.JSX.Element {
     const trackedGames = games.filter((g) => g.totalAchievements > 0)
     const totalUnlocked = games.reduce((sum, g) => sum + g.unlockedAchievements, 0)
     const totalPossible = trackedGames.reduce((sum, g) => sum + g.totalAchievements, 0)
-    const completionPct =
-      totalPossible > 0 ? Math.round((totalUnlocked / totalPossible) * 100) : 0
+    const completionPct = totalPossible > 0 ? Math.round((totalUnlocked / totalPossible) * 100) : 0
 
     return {
       counts,
@@ -349,9 +356,7 @@ export function HomePage(): React.JSX.Element {
           )}
 
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="tp-live-label">
-              {activeAppId ? 'Monitorando agora' : 'Em espera'}
-            </div>
+            <div className="tp-live-label"> {activeAppId ? 'Monitorando agora' : 'Em espera'} </div>
             <div className="tp-live-title">
               {activeGame
                 ? activeGame.name
@@ -419,7 +424,14 @@ export function HomePage(): React.JSX.Element {
           </div>
           <div className="tp-kpi-value">
             {formatNumber(summary.totalPoints)}
-            <span style={{ fontSize: 13, fontWeight: 500, color: 'rgba(228,228,231,0.5)', marginLeft: 5 }}>
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 500,
+                color: 'rgba(228,228,231,0.5)',
+                marginLeft: 5
+              }}
+            >
               pts
             </span>
           </div>
@@ -547,11 +559,7 @@ export function HomePage(): React.JSX.Element {
                   style={{ width: 18, height: 18, objectFit: 'contain' }}
                 />
                 <span>{isSent ? 'Enviado!' : meta.label}</span>
-                {isSent ? (
-                  <Check size={13} />
-                ) : (
-                  <Play size={11} color="rgba(228,228,231,0.48)" />
-                )}
+                {isSent ? <Check size={13} /> : <Play size={11} color="rgba(228,228,231,0.48)" />}
               </button>
             )
           })}
@@ -663,7 +671,9 @@ export function HomePage(): React.JSX.Element {
             <div className="tp-empty">
               <Gamepad2 size={26} color="#52525b" />
               <div className="tp-empty-title">Nenhum jogo encontrado</div>
-              <span>Clique em &ldquo;Reescanear Steam&rdquo; para procurar bibliotecas locais.</span>
+              <span>
+                Clique em &ldquo;Reescanear Steam&rdquo; para procurar bibliotecas locais.
+              </span>
             </div>
           ) : (
             <div className="tp-list">

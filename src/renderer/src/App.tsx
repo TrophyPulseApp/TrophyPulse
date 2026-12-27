@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { Home, Trophy, Palette, Settings, Power } from 'lucide-react'
-import { PS5TrophyToast, playTrophySound } from './components/PS5TrophyToast'
+import { Home, Trophy, Settings, Power } from 'lucide-react'
+import { PS5TrophyToast } from './components/PS5TrophyToast'
+import { playTrophySound } from './scripts/PS5TrophyToast'
 import type { TrophyNotificationPayload } from '../../shared/ipc'
 
 import { HomePage } from './pages/HomePage'
-import { SettingsPage, loadTrophySettings } from './pages/SettingsPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { loadTrophySettings } from './scripts/SettingsPage'
 import { AchievementsPage } from './pages/AchievementsPage'
 
 import logoHorizontal from './img/logo/trophypulse-horizontal-light.svg'
@@ -96,7 +98,6 @@ function App(): React.JSX.Element {
   const navItems: Array<{ id: NavPage; label: string; icon: React.ReactNode }> = [
     { id: 'home', label: 'Início', icon: <Home size={17} /> },
     { id: 'achievements', label: 'Conquistas', icon: <Trophy size={17} /> },
-    { id: 'studio', label: 'Notification Studio', icon: <Palette size={17} /> },
     { id: 'settings', label: 'Configurações', icon: <Settings size={17} /> }
   ]
 

@@ -120,9 +120,7 @@ export function unlinkBotAccount(): void {
   setSetting('bot_steam_id64', '')
 }
 
-export async function syncExistingAchievementsToBot(
-  isManual = true
-): Promise<BotSyncResult> {
+export async function syncExistingAchievementsToBot(isManual = true): Promise<BotSyncResult> {
   const token = getSetting('bot_api_token')
   const syncStatus = getBotSyncStatus()
 
@@ -193,5 +191,73 @@ export async function syncExistingAchievementsToBot(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     return { ok: false, error: `Erro de conexão com o bot: ${msg}`, status: syncStatus }
+  }
+}
+
+export async function testBotConnection(): Promise<{
+  ok: boolean
+  message?: string
+  error?: string
+}> {
+  const baseUrl = getBotApiUrl()
+  const token = getSetting('bot_api_token')
+
+  try {
+    // Chega se API está online
+    const healthRest = await fetch(`${baseUrl}/health`)
+    if (!healthRest.ok) return { ok: false, error: `API respondeu com HTTP ${healthRest.status}` }
+
+    // Se tiver token salvo, valida o envio autenticado
+    if (!token) return { ok: true, message: 'Bot online! (Nenhuma conta vinculada ainda.)' }
+
+    const res = await fetch(`${baseUrl}/api/test`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      }
+    })
+
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean
+      message?: string
+      error?: string
+    }
+
+    if (!res.ok || !data.ok) return { ok: false, error: `Falha no teste (HTTP ${res.status}).` }
+
+    return { ok: true, message: data.message || 'Conexão e envio validados com sucesso!' }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return { ok: false, error: `Não foi possível conectar em ${baseUrl}: ${msg}` }
+  }
+}
+
+export async function sendUnlockedAchievementToBot(payload: {
+  appId: number
+  apiName: string
+  gameName: string
+  title: string
+  description?: string
+  tier: string
+  rarity?: number
+  iconUrl?: string
+}): Promise<void> {
+  const token = getSetting('bot_api_token')
+  if (!token) return // Conta não vinculada, não faz nada
+
+  const baseUrl = getBotApiUrl()
+
+  try {
+    await fetch(`${baseUrl}/api/achievements/unlock`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    })
+  } catch (err) {
+    console.warn('[botClient] Falha ao enviar conquista para o bot:', err)
   }
 }

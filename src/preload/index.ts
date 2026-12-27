@@ -29,7 +29,7 @@ const api: TrophyPulseAPI = {
   notifyDiscordCardReady: () => ipcRenderer.send('discord-card:ready'),
 
   // Discord Link:
-  testDiscordWebhook: (url: string) => ipcRenderer.invoke('discord:test', url),
+  testBotConnection: () => ipcRenderer.invoke('bot:test'),
   getBotLinkStatus: () => ipcRenderer.invoke('bot:status'),
   linkBotAccount: (code: string, apiUrl?: string) => ipcRenderer.invoke('bot:link', code, apiUrl),
   unlinkBotAccount: () => ipcRenderer.invoke('bot:unlink'),

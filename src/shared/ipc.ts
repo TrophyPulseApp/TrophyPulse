@@ -119,11 +119,11 @@ export interface TrophyPulseAPI {
   onOverlayNotify: (callback: (payload: TrophyNotificationPayload) => void) => () => void
   getRecentAchievements: (limit?: number) => Promise<RecentAchievement[]>
   getAllAchievements: (filters?: AchievementFilters) => Promise<AchievementWithGame[]>
-  testDiscordWebhook: (url: string) => Promise<{ ok: boolean; error?: string }>
   onDiscordCardRender: (cb: (payload: TrophyNotificationPayload) => void) => () => void
   notifyDiscordCardReady: () => void
 
   // Discord Link
+  testBotConnection: () => Promise<{ ok: boolean; message?: string; error?: string }>
   getBotLinkStatus: () => Promise<BotLinkStatus>
   linkBotAccount: (code: string, apiUrl?: string) => Promise<BotLinkResult>
   unlinkBotAccount: () => Promise<void>
