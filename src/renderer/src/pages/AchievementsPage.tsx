@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+/* eslint-disable prettier/prettier */
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowUpDown,
@@ -74,6 +75,8 @@ export function AchievementsPage(): React.JSX.Element {
   const [achievements, setAchievements] = useState<AchievementWithGame[]>([])
   const [games, setGames] = useState<StoredGame[]>([])
   const [loading, setLoading] = useState(true)
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_CHUNK)
+  const [bannerImgFailed, setBannerImgFailed] = useState(false)
 
   const [search, setSearch] = useState('')
   const [selectedAppId, setSelectedAppId] = useState<number | 'all'>('all')
@@ -81,8 +84,9 @@ export function AchievementsPage(): React.JSX.Element {
   const [statusFilter, setStatusFilter] = useState<'all' | 'unlocked' | 'locked'>('all')
   const [sortBy, setSortBy] = useState<SortOption>('recent')
   const [viewMode, setViewMode] = useState<ViewMode>('list')
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_CHUNK)
-  const [bannerImgFailed, setBannerImgFailed] = useState(false)
+
+
+  /* ANTIGO CÓDIGO -
 
   const loadData = async (): Promise<void> => {
     setLoading(true)
@@ -114,6 +118,32 @@ export function AchievementsPage(): React.JSX.Element {
   useEffect(() => {
     setVisibleLimit(PAGE_CHUNK)
   }, [search, selectedAppId, selectedTier, statusFilter, sortBy])
+  */
+
+  const loadData = useCallback(async (isInitial = false): Promise<void> => {
+    if (!isInitial) {
+      setLoading(true) // Só roda síncrono em clique manuais
+    }
+    try {
+      const [allAchievements, storedGames] = await Promise.all([
+        window.trophypulse.getAllAchievements(),
+        window.trophypulse.getGames()
+      ])
+      setAchievements(allAchievements)
+      setGames(
+        storedGames
+          .filter((g) => g.totalAchievements > 0)
+          .sort((a, b) => a.name.localeCompare(b.name))
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [setLoading])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadData(true) // Passa true para pular o setLoading(true) síncrono
+  }, [loadData])
 
   // Base filtrada sem tier (para os contadores nos cards de raridade refletirem a busca/jogo/status)
   const baseFiltered = useMemo(() => {
@@ -245,7 +275,7 @@ export function AchievementsPage(): React.JSX.Element {
             )}
             <button
               type="button"
-              onClick={loadData}
+              onClick={() => loadData()}
               disabled={loading}
               className="tp-btn tp-btn-accent"
             >

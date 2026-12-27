@@ -1,33 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import type { TrophyNotificationPayload, TrophyTier } from '../../../shared/ipc'
 
-import trophyBronze from '../img/trophy-bronze.png'
-import trophySilver from '../img/trophy-silver.png'
-import trophyGold from '../img/trophy-gold.png'
+import type { TrophyNotificationPayload } from '../../../shared/ipc'
+import { trophyIcons } from '@renderer/scripts/PS5TrophyToast'
+
 import trophyPlatinumStatic from '../img/trophy-platinum.png'
-import trophyPlatinumGif from '../img/trophy-platinum.gif'
-import trophyRare from '../img/trophy-rare.png'
-
-import soundRegular from '../audio/ps5-regular-trophy.m4a'
-import soundPlatinum from '../audio/ps5-platinum-trophy.m4a'
-
-const trophyIcons: Record<TrophyTier, string> = {
-  bronze: trophyBronze,
-  silver: trophySilver,
-  gold: trophyGold,
-  platinum: trophyPlatinumGif,
-  rare: trophyRare
-}
-
-export function playTrophySound(tier: TrophyTier, volume = 0.7): void {
-  const src = tier === 'platinum' ? soundPlatinum : soundRegular
-  const audio = new Audio(src)
-  audio.volume = volume
-  audio.play().catch((err) => {
-    console.warn('Não foi possível reproduzir o som do troféu:', err)
-  })
-}
 
 interface PS5TrophyToastProps {
   notification: TrophyNotificationPayload
@@ -36,13 +13,16 @@ interface PS5TrophyToastProps {
 export function PS5TrophyToast({ notification }: PS5TrophyToastProps): React.JSX.Element {
   const isPlatinum = notification.tier === 'platinum'
   const trophyImg = trophyIcons[notification.tier] ?? trophyPlatinumStatic
-  const [imgError, setImgError] = useState(false)
 
-  useEffect(() => {
-    setImgError(false)
-  }, [notification.id, notification.iconUrl])
+  // const [imgError, setImgError] = useState(false)
+  // useEffect(() => {
+  //   setImgError(false)
+  // }, [notification.id, notification.iconUrl])
+  // const hasValidIcon = Boolean(notification.iconUrl && !imgError)
 
-  const hasValidIcon = Boolean(notification.iconUrl && !imgError)
+  const [failedIconUrl, setFailedIconUrl] = useState<string | null>(null)
+  const hasValidIcon = Boolean(notification.iconUrl && failedIconUrl !== notification.iconUrl)
+
   const badgeIcon = hasValidIcon ? notification.iconUrl : trophyImg
 
   return (
@@ -94,7 +74,7 @@ export function PS5TrophyToast({ notification }: PS5TrophyToastProps): React.JSX
       <img
         src={badgeIcon}
         alt={notification.title}
-        onError={() => setImgError(true)}
+        onError={() => setFailedIconUrl(trophyPlatinumStatic)}
         style={{
           width: 48,
           height: 48,
